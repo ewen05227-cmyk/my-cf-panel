@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Edge Console | Cloudflare Style</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F8F9FA;
+            color: #1A1A1A;
+            overflow-x: hidden;
+        }
+
+        /* 状态指示灯动画 */
+        .status-pulse {
+            width: 10px; height: 10px;
+            background-color: #10B981;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+            box-shadow: 0 0 10px #10B981;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.5); opacity: 0.5; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* 企业级阴影卡片 */
+        .cf-card {
+            background: white;
+            border: 1px solid #E5E7EB;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+            border-radius: 8px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .cf-card:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
+
+        /* 按钮风格 */
+        .cf-btn {
+            background-color: #F48120; /* Cloudflare 标志性橙色 */
+            color: white;
+            padding: 10px 24px;
+            border-radius: 4px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        .cf-btn:hover { background-color: #D96D12; }
+        .cf-btn-outline {
+            border: 1px solid #E5E7EB;
+            color: #4B5563;
+            padding: 8px 20px;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+        .cf-btn-outline:hover { background-color: #F3F4F6; }
+
+        /* 全球地图节点样式 */
+        .map-node { fill: #3370FF; opacity: 0.6; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <header class="bg-white border-b border-gray-200 px-8 py-4 flex justify-between items-center sticky top-0 z-50">
+        <div class="flex items-center gap-6">
+            <div class="flex items-center text-xl font-bold tracking-tighter">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="#F48120" class="mr-2"><path d="M21.5 12.5c0-3.3-2.7-6-6-6-.5 0-1 0-1.5.2-.8-2.4-3.1-4.2-5.7-4.2C5.4 2.5 3 4.9 3 7.8c-1.7.3-3 1.8-3 3.6 0 2 1.6 3.6 3.6 3.6H18.4c1.7 0 3.1-1.4 3.1-3.1v-.4z"/></svg>
+                CLOUDFLARE_DASH
+            </div>
+            <nav class="hidden md:flex gap-8 text-sm font-medium text-gray-500">
+                <span class="text-blue-600 border-b-2 border-blue-600 pb-4">主页</span>
+                <span class="cursor-pointer hover:text-blue-600 transition">安全性</span>
+                <span class="cursor-pointer hover:text-blue-600 transition">缓存</span>
+                <span class="cursor-pointer hover:text-blue-600 transition">Workers</span>
+            </nav>
+        </div>
+        <div class="flex items-center text-sm font-medium">
+            <span class="status-pulse"></span>
+            当前状态: <span class="text-green-600 ml-1">受保护 (Optimal)</span>
+        </div>
+    </header>
+
+    <main class="flex-1 p-8 max-w-7xl mx-auto w-full">
+        <div class="cf-card p-10 mb-8 relative overflow-hidden bg-gray-900" id="map-container">
+            <div class="absolute top-6 left-6 z-10">
+                <h2 class="text-white text-2xl font-bold">全球边缘网络实时监控</h2>
+                <p class="text-gray-400 text-sm mt-1">连接数: <span id="conn-count">124,502</span> · 覆盖城市: 275+</p>
+            </div>
+            <svg id="global-map" class="w-full h-[400px]"></svg>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="cf-card p-6 flex flex-col justify-between">
+                <div>
+                    <h3 class="font-bold text-lg mb-2">安全性 (WAF)</h3>
+                    <p class="text-gray-500 text-sm">自动识别并拦截针对网站的恶意请求与攻击。</p>
+                </div>
+                <button onclick="toggleSecurity(this)" class="cf-btn-outline mt-6 w-full font-bold">开启 Under Attack 模式</button>
+            </div>
+            <div class="cf-card p-6 flex flex-col justify-between border-t-4 border-orange-500">
+                <div>
+                    <h3 class="font-bold text-lg mb-2">性能优化</h3>
+                    <p class="text-gray-500 text-sm">压缩资源并优化路由，将加载速度提升 50% 以上。</p>
+                </div>
+                <button onclick="optimizeSpeed()" class="cf-btn mt-6 w-full">立即优化</button>
+            </div>
+            <div class="cf-card p-6 flex flex-col justify-between">
+                <div>
+                    <h3 class="font-bold text-lg mb-2">清除缓存</h3>
+                    <p class="text-gray-500 text-sm">立即将最新版本的静态资源同步至全球节点。</p>
+                </div>
+                <button onclick="purgeCache()" class="cf-btn-outline mt-6 w-full">刷新全球节点</button>
+            </div>
+        </div>
+
+        <div class="cf-card p-6">
+            <h3 class="font-bold mb-6">关键指标 (24h)</h3>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-10">
+                <div>
+                    <div class="text-xs text-gray-400 uppercase font-bold tracking-widest">总流量</div>
+                    <div class="text-3xl font-black mt-1">1.24 TB</div>
+                </div>
+                <div>
+                    <div class="text-xs text-gray-400 uppercase font-bold tracking-widest">已节省带宽</div>
+                    <div class="text-3xl font-black mt-1 text-green-600">842 GB</div>
+                </div>
+                <div>
+                    <div class="text-xs text-gray-400 uppercase font-bold tracking-widest">拦截威胁</div>
+                    <div class="text-3xl font-black mt-1" id="threat-count">42,910</div>
+                </div>
+                <div>
+                    <div class="text-xs text-gray-400 uppercase font-bold tracking-widest">平均响应延迟</div>
+                    <div class="text-3xl font-black mt-1 text-blue-600" id="latency">24ms</div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // 1. 初始化全球地图节点
+        const svg = d3.select("#global-map");
+        const nodes = [];
+        for(let i=0; i<30; i++) {
+            nodes.push({ x: Math.random() * 1000, y: Math.random() * 400 });
+        }
+
+        const nodeGroup = svg.append("g");
+        const nodeElements = nodeGroup.selectAll("circle")
+            .data(nodes)
+            .enter()
+            .append("circle")
+            .attr("cx", d => d.x)
+            .attr("cy", d => d.y)
+            .attr("r", 4)
+            .attr("class", "map-node")
+            .attr("fill", "#F48120");
+
+        // 呼吸动画逻辑
+        function animateNodes() {
+            anime({
+                targets: '.map-node',
+                opacity: [0.3, 0.8],
+                scale: [1, 2],
+                delay: anime.stagger(100),
+                duration: 2000,
+                direction: 'alternate',
+                loop: true,
+                easing: 'easeInOutQuad'
+            });
+        }
+        animateNodes();
+
+        // 2. 交互逻辑：Under Attack 模式
+        let isAttacked = false;
+        function toggleSecurity(btn) {
+            isAttacked = !isAttacked;
+            const container = document.getElementById('map-container');
+            const threatTxt = document.getElementById('threat-count');
+
+            if(isAttacked) {
+                btn.innerText = "关闭防御模式";
+                btn.classList.add('bg-red-500', 'text-white');
+                container.style.boxShadow = "inset 0 0 100px rgba(239, 68, 68, 0.4)";
+                // 激增拦截数
+                anime({
+                    targets: '#threat-count',
+                    innerHTML: [42910, 85000],
+                    round: 1, duration: 2000, easing: 'linear'
+                });
+            } else {
+                btn.innerText = "开启 Under Attack 模式";
+                btn.classList.remove('bg-red-500', 'text-white');
+                container.style.boxShadow = "none";
+            }
+        }
+
+        // 3. 交互逻辑：立即优化
+        function optimizeSpeed() {
+            anime({
+                targets: '#latency',
+                innerHTML: [24, 8],
+                round: 1, duration: 1000, easing: 'easeOutExpo'
+            });
+            alert("✨ 全球路由已优化，当前平均延迟已降至 8ms！");
+        }
+
+        // 4. 交互逻辑：清除缓存
+        function purgeCache() {
+            anime({
+                targets: '.map-node',
+                fill: '#fff',
+                scale: [1, 5, 1],
+                duration: 800,
+                easing: 'easeOutSine',
+                delay: anime.stagger(50)
+            });
+            setTimeout(() => alert("✅ 全球缓存清理完成。"), 1000);
+        }
+    </script>
+</body>
+</html>
